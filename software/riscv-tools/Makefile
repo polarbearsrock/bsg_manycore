@@ -32,8 +32,8 @@ TARGET_ABI        := ilp32f
 TARGET_CFLAGS     := '-fno-common'
 
 LLVM_REPO         := llvm-project
-LLVM_URL          := https://github.com/bespoke-silicon-group/$(LLVM_REPO)
-LLVM_VERSION      := hb-dev # 2c0472120c0c1a3b0b613099e9bc579cf02f6c1c
+LLVM_URL          := https://github.com/polarbearsrock/$(LLVM_REPO)
+LLVM_VERSION      := shwet/hb-dual-issue-scheduler
 
 TOOLCHAIN_REPO    := riscv-gnu-toolchain
 TOOLCHAIN_URL     := https://github.com/bespoke-silicon-group/$(TOOLCHAIN_REPO)

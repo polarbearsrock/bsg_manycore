@@ -40,7 +40,7 @@ configure-llvm:
 	$(CMAKE) -S $(LLVM_DIR)/llvm -B $(LLVM_DIR)/llvm-build \
 		-G $(GENERATOR) \
 		-DCMAKE_BUILD_TYPE="Debug" \
-		-DLLVM_ENABLE_PROJECTS="clang" \
+		-DLLVM_ENABLE_PROJECTS="clang;lld" \
 		-DCMAKE_INSTALL_PREFIX="$(RISCV)" \
 		-DCMAKE_C_COMPILER=$(HOST_TOOLCHAIN)gcc \
 		-DCMAKE_CXX_COMPILER=$(HOST_TOOLCHAIN)g++ \
