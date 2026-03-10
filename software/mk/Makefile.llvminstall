@@ -2,6 +2,12 @@ ifndef LLVM_DIR
     $(error Need to define LLVM_DIR)
 endif
 
+TARGET_TRIPLE ?= riscv32-unknown-elf
+TARGET_SYSROOT ?= $(RISCV)/riscv32-unknown-elf-dramfs
+TARGET_FLAGS ?= -march=rv32imaf -mabi=ilp32f
+COMPILER_RT_INSTALLED_ARCHIVE ?= $(RISCV)/lib/baremetal/libclang_rt.builtins-riscv32.a
+COMPILER_RT_COMPAT_ARCHIVE ?= $(RISCV)/lib/linux/libclang_rt.builtins-riscv32.a
+
 # devtoolset-8
 GCCVERSION = $(shell gcc -dumpversion)
 ifeq ($(shell expr $(GCCVERSION) \> 7)$(shell expr $(GCCVERSION) \< 12), 11)
@@ -49,7 +55,55 @@ configure-llvm:
 		-DLLVM_USE_SPLIT_DWARF=True \
 		-DLLVM_OPTIMIZED_TABLEGEN=True
 
-llvm-install: configure-llvm
+install-llvm: configure-llvm
 	cd $(LLVM_DIR)/llvm-build; \
 		$(CMAKE) --build . --target install -- -j $(COMPILING_THREADS)
 
+configure-compiler-rt: install-llvm
+	@echo "====================================="
+	@echo "Configuring compiler-rt builtins..."
+	@echo "====================================="
+	$(CMAKE) -S $(LLVM_DIR)/compiler-rt -B $(LLVM_DIR)/compiler-rt-build \
+		-G $(GENERATOR) \
+		-DCMAKE_BUILD_TYPE="Debug" \
+		-DCMAKE_INSTALL_PREFIX="$(RISCV)" \
+		-DLLVM_CMAKE_DIR="$(RISCV)/lib/cmake/llvm" \
+		-DCMAKE_AR="$(RISCV)/bin/llvm-ar" \
+		-DCMAKE_NM="$(RISCV)/bin/llvm-nm" \
+		-DCMAKE_RANLIB="$(RISCV)/bin/llvm-ranlib" \
+		-DCMAKE_C_COMPILER="$(RISCV)/bin/clang" \
+		-DCMAKE_ASM_COMPILER="$(RISCV)/bin/clang" \
+		-DCMAKE_C_COMPILER_TARGET="$(TARGET_TRIPLE)" \
+		-DCMAKE_ASM_COMPILER_TARGET="$(TARGET_TRIPLE)" \
+		-DCMAKE_C_COMPILER_EXTERNAL_TOOLCHAIN="$(RISCV)" \
+		-DCMAKE_SYSROOT="$(TARGET_SYSROOT)" \
+		-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+		-DCMAKE_C_FLAGS="$(TARGET_FLAGS)" \
+		-DCMAKE_ASM_FLAGS="$(TARGET_FLAGS)" \
+		-DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld" \
+		-DCOMPILER_RT_BUILD_BUILTINS=ON \
+		-DCOMPILER_RT_BUILD_SANITIZERS=OFF \
+		-DCOMPILER_RT_BUILD_XRAY=OFF \
+		-DCOMPILER_RT_BUILD_LIBFUZZER=OFF \
+		-DCOMPILER_RT_BUILD_PROFILE=OFF \
+		-DCOMPILER_RT_BUILD_MEMPROF=OFF \
+		-DCOMPILER_RT_BUILD_CTX_PROFILE=OFF \
+		-DCOMPILER_RT_BUILD_ORC=OFF \
+		-DCOMPILER_RT_BUILD_CRT=OFF \
+		-DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON \
+		-DCOMPILER_RT_INCLUDE_TESTS=OFF \
+		-DCOMPILER_RT_BAREMETAL_BUILD=ON \
+		-DCOMPILER_RT_OS_DIR="baremetal"
+
+compiler-rt-install: configure-compiler-rt
+	@echo "====================================="
+	@echo "Building compiler-rt builtins..."
+	@echo "====================================="
+	cd $(LLVM_DIR)/compiler-rt-build; \
+		$(CMAKE) --build . --target builtins -- -j $(COMPILING_THREADS); \
+		$(CMAKE) --build . --target install -- -j $(COMPILING_THREADS)
+	@mkdir -p $(dir $(COMPILER_RT_COMPAT_ARCHIVE))
+	@test -f "$(COMPILER_RT_INSTALLED_ARCHIVE)"
+	@cp -f "$(COMPILER_RT_INSTALLED_ARCHIVE)" "$(COMPILER_RT_COMPAT_ARCHIVE)"
+
+llvm-install: compiler-rt-install
